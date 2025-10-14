@@ -6,20 +6,32 @@ from .models import Visita
 from django.core.files.base import ContentFile
 import base64
 
+# Define tu clave secreta
+CLAVE_SECRETA = "te quiero"  # cámbiala por la que quieras
+
 def index(request):
     if request.method == "POST":
-        nombre = request.POST.get("nombre")
+        clave = request.POST.get("clave")  # cambiamos 'nombre' por 'clave'
         visitas = request.session.get('visitas', 0) + 1
         request.session['visitas'] = visitas
 
+        # Limitar a 2 visitas por sesión
         if visitas > 2:
             return HttpResponseNotFound("<h1>Error 404 - Página no disponible</h1>")
 
-        visita = Visita.objects.create(nombre=nombre)
+        # Verificar la clave
+        if clave != CLAVE_SECRETA:
+            return render(request, 'index.html', {'error': 'Clave incorrecta'})
+
+        # Guardar visita en la base de datos (opcional)
+        visita = Visita.objects.create(nombre=f"Acceso {visitas}")  # puedes guardar algo representativo
         request.session['visita_id'] = visita.id
+
         return redirect('contenido')
 
     return render(request, 'index.html')
+
+
 
 
 def contenido(request):

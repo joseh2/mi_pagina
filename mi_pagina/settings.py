@@ -26,7 +26,8 @@ SECRET_KEY = 'django-insecure-87$5#3y#9behc$b*_h6&ogh(&^t7%nk4sa4^3d+3c648r1(dnx
 # SECURITY WARNING: don't run with debug turned on in production!
 DEBUG = True
 
-ALLOWED_HOSTS = []
+ALLOWED_HOSTS = ['mi-pagina-1-g3tn.onrender.com', '127.0.0.1', 'localhost']
+
 
 
 # Application definition
@@ -42,7 +43,7 @@ INSTALLED_APPS = [
 ]
 
 MIDDLEWARE = [
-    'mi-pagina-1-g3tn.onrender.com', 'localhost', '127.0.0.1'
+ 
     'whitenoise.middleware.WhiteNoiseMiddleware',
     'django.middleware.security.SecurityMiddleware',
     'django.contrib.sessions.middleware.SessionMiddleware',
