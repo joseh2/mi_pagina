@@ -40,7 +40,16 @@ INSTALLED_APPS = [
     'django.contrib.messages',
     'django.contrib.staticfiles',
     'principal'
+    "cloudinary",
+    "cloudinary_storage",
 ]
+CLOUDINARY_STORAGE = {
+    "CLOUD_NAME": "Root",
+    "API_KEY": "355588637889611",
+    "API_SECRET": "WBKlOlIYhfLkrgoHkH0q4056S48",
+}
+
+DEFAULT_FILE_STORAGE = "cloudinary_storage.storage.MediaCloudinaryStorage"
 
 MIDDLEWARE = [
  
