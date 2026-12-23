@@ -12,6 +12,8 @@ https://docs.djangoproject.com/en/5.2/ref/settings/
 
 from pathlib import Path
 import os
+import sys
+from urllib.parse import parse_qsl, quote, urlencode, urlsplit, urlunsplit
 
 import dj_database_url
 from django.core.exceptions import ImproperlyConfigured
@@ -67,9 +69,9 @@ INSTALLED_APPS = [
     "cloudinary_storage",
 ]
 CLOUDINARY_STORAGE = {
-    "CLOUD_NAME": "Root",
-    "API_KEY": "355588637889611",
-    "API_SECRET": "WBKlOlIYhfLkrgoHkH0q4056S48",
+    "CLOUD_NAME": env('CLOUDINARY_CLOUD_NAME', default=''),
+    "API_KEY": env('CLOUDINARY_API_KEY', default=''),
+    "API_SECRET": env('CLOUDINARY_API_SECRET', default=''),
 }
 
 DEFAULT_FILE_STORAGE = "cloudinary_storage.storage.MediaCloudinaryStorage"
@@ -109,10 +111,27 @@ WSGI_APPLICATION = 'mi_pagina.wsgi.application'
 # Database
 # https://docs.djangoproject.com/en/5.2/ref/settings/#databases
 
-# Supabase Postgres connection string (Project Settings > Database > Connection string).
-DATABASE_URL = env('DATABASE_URL', 'SUPABASE_DB_URL', 'POSTGRES_URL')
+# Supabase Postgres connection strings:
+# - DATABASE_URL_2: pooler en modo transaccion (IPv4), usado por la app en Vercel.
+# - DIRECT_URL: pooler en modo sesion, usado para migraciones y comandos de administracion.
+MIGRATION_COMMANDS = {'migrate', 'makemigrations', 'createsuperuser', 'ensure_admin', 'sqlmigrate', 'showmigrations'}
+IS_MIGRATION_COMMAND = len(sys.argv) > 1 and sys.argv[1] in MIGRATION_COMMANDS
+
+if IS_MIGRATION_COMMAND:
+    DATABASE_URL = env('DIRECT_URL', 'DATABASE_URL_2', 'DATABASE_URL')
+else:
+    DATABASE_URL = env('DATABASE_URL_2', 'DIRECT_URL', 'DATABASE_URL', 'SUPABASE_DB_URL', 'POSTGRES_URL')
 
 if DATABASE_URL:
+    # Supabase's copied strings carry a "[YOUR-PASSWORD]" placeholder and the
+    # PgBouncer-only "pgbouncer" query parameter, which libpq rejects.
+    _db_password = env('SUPABASE_DB_PASSWORD', 'DB_PASSWORD')
+    if _db_password:
+        DATABASE_URL = DATABASE_URL.replace('[YOUR-PASSWORD]', quote(_db_password, safe=''))
+    _db_parts = urlsplit(DATABASE_URL)
+    _db_query = urlencode([(k, v) for k, v in parse_qsl(_db_parts.query) if k != 'pgbouncer'])
+    DATABASE_URL = urlunsplit(_db_parts._replace(query=_db_query))
+
     DATABASES = {
         'default': dj_database_url.parse(
             DATABASE_URL,
