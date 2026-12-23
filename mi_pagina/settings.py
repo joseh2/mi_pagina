@@ -13,20 +13,43 @@ https://docs.djangoproject.com/en/5.2/ref/settings/
 from pathlib import Path
 import os
 
+import dj_database_url
+from django.core.exceptions import ImproperlyConfigured
+
 # Build paths inside the project like this: BASE_DIR / 'subdir'.
 BASE_DIR = Path(__file__).resolve().parent.parent
 
 
-# Quick-start development settings - unsuitable for production
+def env(*names, default=None):
+    for name in names:
+        value = os.environ.get(name)
+        if value not in (None, ''):
+            return value
+    return default
+
+
+def env_list(*names, default=''):
+    raw = env(*names, default=default)
+    return [item.strip() for item in raw.split(',') if item.strip()]
+
+
 # See https://docs.djangoproject.com/en/5.2/howto/deployment/checklist/
 
-# SECURITY WARNING: keep the secret key used in production secret!
-SECRET_KEY = 'django-insecure-87$5#3y#9behc$b*_h6&ogh(&^t7%nk4sa4^3d+3c648r1(dnx'
-
 # SECURITY WARNING: don't run with debug turned on in production!
-DEBUG = True
+DEBUG = env('DJANGO_DEBUG', 'DEBUG', default='False').lower() in ('1', 'true', 'yes')
 
-ALLOWED_HOSTS = ['mi-pagina-1-g3tn.onrender.com', '127.0.0.1', 'localhost']
+# SECURITY WARNING: keep the secret key used in production secret!
+SECRET_KEY = env('DJANGO_SECRET_KEY', 'SECRET_KEY')
+if not SECRET_KEY:
+    if not DEBUG:
+        raise ImproperlyConfigured('Define DJANGO_SECRET_KEY (o SECRET_KEY) en las variables de entorno.')
+    SECRET_KEY = 'django-insecure-solo-para-desarrollo-local'
+
+ALLOWED_HOSTS = env_list('DJANGO_ALLOWED_HOSTS', 'ALLOWED_HOSTS', default='127.0.0.1,localhost')
+if env('VERCEL_URL'):
+    ALLOWED_HOSTS.append(env('VERCEL_URL'))
+
+CSRF_TRUSTED_ORIGINS = env_list('CSRF_TRUSTED_ORIGINS') + env_list('CSRF_TRUSTED_ORIGINS_2')
 
 
 
@@ -86,12 +109,30 @@ WSGI_APPLICATION = 'mi_pagina.wsgi.application'
 # Database
 # https://docs.djangoproject.com/en/5.2/ref/settings/#databases
 
-DATABASES = {
-    'default': {
-        'ENGINE': 'django.db.backends.sqlite3',
-        'NAME': BASE_DIR / 'db.sqlite3',
+# Supabase Postgres connection string (Project Settings > Database > Connection string).
+DATABASE_URL = env('DATABASE_URL', 'SUPABASE_DB_URL', 'POSTGRES_URL')
+
+if DATABASE_URL:
+    DATABASES = {
+        'default': dj_database_url.parse(
+            DATABASE_URL,
+            conn_max_age=0,
+            conn_health_checks=True,
+            ssl_require=True,
+        )
     }
-}
+    # Supabase's transaction pooler (port 6543) runs PgBouncer in transaction mode,
+    # which does not support server-side cursors.
+    DATABASES['default']['DISABLE_SERVER_SIDE_CURSORS'] = True
+elif DEBUG:
+    DATABASES = {
+        'default': {
+            'ENGINE': 'django.db.backends.sqlite3',
+            'NAME': BASE_DIR / 'db.sqlite3',
+        }
+    }
+else:
+    raise ImproperlyConfigured('Define DATABASE_URL con la cadena de conexión de Postgres de Supabase.')
 
 
 # Password validation
